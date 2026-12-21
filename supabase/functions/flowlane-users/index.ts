@@ -17,15 +17,16 @@ Deno.serve(async req=>{
  const {error}=await api.updateUserById(user.id,{password,app_metadata:{flow_setup:false}})
  return error?reply({error:error.message},400):reply({ok:true})
  }
- if(user.app_metadata.flow_role!=='admin'||user.app_metadata.flow_setup)return reply({error:'Admin required'},403)
- if(action==='list'){
+ if(user.app_metadata.flow_setup || (action!=='directory' && user.app_metadata.flow_role!=='admin'))return reply({error:'Admin required'},403)
+ if(action==='list'||action==='directory'){
  const users=[]
  for(let page=1;;page++){
  const {data,error}=await api.listUsers({page,perPage:100})
  if(error)throw error
- for(const u of data.users)if(u.app_metadata.flow_role)users.push({email:u.email,id:u.id,role:u.app_metadata.flow_role,active:u.app_metadata.flow_active})
+ for(const u of data.users)if(['admin','member'].includes(u.app_metadata.flow_role)&&u.email)users.push({email:u.email,id:u.id,role:u.app_metadata.flow_role,active:u.app_metadata.flow_active})
  if(data.users.length<100)break
  }
+ if(action==='directory')return reply({users:users.filter(u=>u.active===true).map(({id,email})=>({id,email}))})
  return reply({users})
  }
  if(action==='create'&&valid&&role==='member'){
